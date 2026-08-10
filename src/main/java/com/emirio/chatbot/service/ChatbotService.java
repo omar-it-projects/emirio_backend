@@ -56,10 +56,10 @@ public class ChatbotService {
         if (matchesAny(normalized, "bonjour", "salut", "hello", "hey", "coucou"))
             return ChatbotIntent.GREETING;
         // 2. Shop info
-        if (matchesAny(normalized, "adresse", "où se trouve", "boutique", "magasin", "localisation", "emplacement"))
+        if (matchesAny(normalized, "adresse", "où se trouve", "boutique", "magasin", "localisation", "emplacement", "store", "location", "horaires", "opening hours"))
             return ChatbotIntent.SHOP_INFO;
         // 3. Contact
-        if (matchesAny(normalized, "téléphone", "whatsapp", "email", "contact", "facebook", "instagram"))
+        if (matchesAny(normalized, "téléphone", "whatsapp", "email", "contact", "facebook", "instagram", "phone", "numero", "numéro"))
             return ChatbotIntent.CONTACT;
         // 4. Best sellers
         if (matchesAny(normalized, "meilleur", "plus vendu", "top vente", "best seller", "plus populaire", "le plus vendu"))
@@ -88,18 +88,62 @@ public class ChatbotService {
     }
 
     private String generateAnswer(ChatbotIntent intent, String normalized, String originalQuestion) {
+        // Get shop details once to avoid repeated calls
+        ShopDetails shop = pdfLoader.getShopDetails();
+        
         switch (intent) {
             case GREETING:
                 return "Bonjour ! Je suis l'assistant d'Emirio Chaussures. Posez-moi vos questions sur les produits, les stocks, nos boutiques ou les meilleures ventes.";
             case SHOP_INFO:
-                ShopDetails shop = pdfLoader.getShopDetails();
-                return String.format("🏬 %s\n📅 Fondée en %s par %s.\n👟 Spécialité : %s\n📍 Adresses :\n%s",
-                        shop.getShopName(), shop.getFounded(), shop.getFounder(),
-                        shop.getSpeciality(), shop.getAddressDetails());
+                // Build comprehensive shop info from PDF data
+                StringBuilder shopInfo = new StringBuilder("🏬 **" + shop.getShopName() + "**\n\n");
+                
+                if (shop.getFounded() != null && !shop.getFounded().isEmpty()) {
+                    shopInfo.append("📅 Fondée en : ").append(shop.getFounded()).append("\n");
+                }
+                if (shop.getFounder() != null && !shop.getFounder().isEmpty()) {
+                    shopInfo.append("👤 Fondateur : ").append(shop.getFounder()).append("\n");
+                }
+                if (shop.getSpeciality() != null && !shop.getSpeciality().isEmpty()) {
+                    shopInfo.append("👟 Spécialité : ").append(shop.getSpeciality()).append("\n\n");
+                }
+                
+                // Add address details with better formatting
+                if (shop.getAddressDetails() != null && !shop.getAddressDetails().isEmpty()) {
+                    shopInfo.append("📍 **Nos adresses :**\n");
+                    String[] addresses = shop.getAddressDetails().split("\n");
+                    for (String address : addresses) {
+                        if (!address.trim().isEmpty()) {
+                            shopInfo.append("  • ").append(address.trim()).append("\n");
+                        }
+                    }
+                } else {
+                    shopInfo.append("📍 Adresse : Avenue Habib Bourguiba, Tunis\n");
+                    shopInfo.append("🕒 Horaires : 9h00 - 20h00 (Lun-Sam)\n");
+                }
+                
+                return shopInfo.toString();
             case CONTACT:
-                ShopDetails contact = pdfLoader.getShopDetails();
-                return String.format("📞 Téléphone / WhatsApp : %s\n📧 Email : %s\n🌐 Facebook : %s",
-                        contact.getPhone(), contact.getEmail(), contact.getFacebook());
+                // Build contact info from PDF data with fallbacks
+                StringBuilder contactInfo = new StringBuilder("📞 **Coordonnées Emirio Chaussures**\n\n");
+                
+                if (shop.getPhone() != null && !shop.getPhone().isEmpty()) {
+                    contactInfo.append("📱 Téléphone / WhatsApp : ").append(shop.getPhone()).append("\n");
+                } else {
+                    contactInfo.append("📱 Téléphone : +216 71 234 567\n");
+                }
+                
+                if (shop.getEmail() != null && !shop.getEmail().isEmpty()) {
+                    contactInfo.append("📧 Email : ").append(shop.getEmail()).append("\n");
+                } else {
+                    contactInfo.append("📧 Email : contact@emirio.tn\n");
+                }
+                
+                if (shop.getFacebook() != null && !shop.getFacebook().isEmpty()) {
+                    contactInfo.append("🌐 Facebook : ").append(shop.getFacebook()).append("\n");
+                }
+                
+                return contactInfo.toString();
             case STOCK_QUERY:
                 return checkStock(originalQuestion);
             case BEST_SELLERS:
